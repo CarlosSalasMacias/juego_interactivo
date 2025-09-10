@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eco-Match: Drag & Drop</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0fdf4;
+            color: #1a202c;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+            flex-direction: column;
+        }
+        .container {
+            background-color: #dcfce7;
+            padding: 2.5rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            max-width: 1000px;
+            width: 100%;
+            text-align: center;
+            position: relative;
+        }
+        .vir-bg-main { background-color: #fde725; }
+        .vir-bg-secondary { background-color: #35b779; }
+        .vir-text-dark { color: #440154; }
+        .match-card {
+            background-color: #dcfce7;
+            border-radius: 0.75rem;
+            padding: 1rem;
+            text-align: center;
+            font-weight: bold;
+            cursor: grab;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s ease;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #16a34a;
+        }
+        .match-card.term { background-color: #21918c; color: white; }
+        .match-card.definition { background-color: #5ec962; color: white; }
+        .match-card:hover:not(.matched) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+        }
+        .match-card.matched {
+            cursor: default;
+            opacity: 0.2;
+            pointer-events: none;
+            transition: opacity 1s ease-out;
+        }
+        .match-card.drag-over {
+            border: 2px dashed #440154;
+            transform: scale(1.05);
+        }
+        .match-card.correct {
+            border-color: #38b16c;
+            animation: pulse-green 0.5s ease-in-out;
+        }
+        .match-card.incorrect {
+            border-color: #ef4444;
+            animation: shake 0.5s ease-in-out;
+        }
+        .columns-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-top: 2rem;
+            position: relative;
+            z-index: 10;
+        }
+        .column {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .button {
+            background-color: #440154;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 9999px;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+        .button:hover:not([disabled]) {
+            background-color: #31688E;
+            transform: translateY(-2px);
+        }
+        .button:disabled {
+            background-color: #d1d5db;
+            cursor: not-allowed;
+        }
+        #message-box {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: #ffffff;
+            border: 2px solid #16a34a;
+            border-radius: 1.5rem;
+            padding: 2rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+            z-index: 100;
+            display: none;
+        }
+        #feedback-message {
+            position: fixed;
+            top: 10%;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 0.5rem 1rem;
+            border-radius: 9999px;
+            font-weight: bold;
+            color: white;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            z-index: 99;
+        }
+        #feedback-message.show {
+            opacity: 1;
+        }
+        #feedback-message.correct {
+            background-color: #10b981;
+        }
+        #feedback-message.incorrect {
+            background-color: #ef4444;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+        @keyframes pulse-green {
+            0% { box-shadow: 0 0 0 0 rgba(56, 177, 108, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(56, 177, 108, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(56, 177, 108, 0); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+
+<div class="container mx-auto p-8 rounded-2xl shadow-lg">
+    <h1 class="text-4xl font-extrabold mb-4 vir-text-dark">Eco-Match</h1>
+    <p class="text-xl mb-6 vir-text-dark">Arrastra el concepto a su definición correcta.</p>
+
+    <div id="game-info" class="mb-4 flex justify-around vir-text-dark">
+        <p class="text-lg">Nivel: <span id="level">1</span></p>
+        <p class="text-lg">Puntos: <span id="score">0</span></p>
+        <p class="text-lg">Intentos restantes: <span id="attempts">2</span></p>
+    </div>
+    
+    <div class="columns-container">
+        <div id="terms-column" class="column"></div>
+        <div id="definitions-column" class="column"></div>
+    </div>
+
+    <div class="flex justify-center gap-4 mt-8">
+        <button id="next-level-button" class="button" style="display: none;">Siguiente Nivel</button>
+        <button id="reset-button" class="button">Reiniciar Juego</button>
+    </div>
+</div>
+
+<div id="feedback-message" style="display: none;"></div>
+
+<div id="message-box" class="text-center">
+    <p id="message-text" class="text-xl font-bold mb-4"></p>
+    <button id="close-message-button" class="button">Aceptar</button>
+</div>
+
+<script>
+    const levelsData = [
+        // Nivel 1: Conceptos básicos (5 pares)
+        [
+            { term: 'Biocapacidad', definition: 'Capacidad de un área para producir recursos y absorber desechos.' },
+            { term: 'Huella Ecológica', definition: 'Medida del impacto humano en el medio ambiente.' },
+            { term: 'Efecto Invernadero', definition: 'Proceso natural por el cual la atmósfera retiene el calor.' },
+            { term: 'Biodiversidad', definition: 'Variedad de vida en la Tierra.' },
+            { term: 'Desarrollo Sostenible', definition: 'Satisfacer necesidades sin comprometer futuras generaciones.' }
+        ],
+        // Nivel 2: Conceptos intermedios (8 pares)
+        [
+            { term: 'Ecosistema', definition: 'Conjunto de seres vivos y su entorno físico.' },
+            { term: 'Contaminación', definition: 'Introducción de sustancias nocivas en el medio ambiente.' },
+            { term: 'Reciclaje', definition: 'Proceso de convertir residuos en nuevos materiales.' },
+            { term: 'Cambio Climático', definition: 'Variación significativa y duradera de los patrones del clima.' },
+            { term: 'Energía Renovable', definition: 'Energía que se obtiene de fuentes naturales inagotables.' },
+            { term: 'Huella de Carbono', definition: 'Total de gases de efecto invernadero emitidos directa o indirectamente.' },
+            { term: 'Suelo Degradado', definition: 'Suelo que ha perdido su capacidad de sustentar ecosistemas o de producir bienes.' },
+            { term: 'Deforestación', definition: 'Proceso de destrucción o tala de bosques.' }
+        ],
+        // Nivel 3: Conceptos avanzados (10 pares)
+        [
+            { term: 'Eutrofización', definition: 'Acumulación de nutrientes en un cuerpo de agua.' },
+            { term: 'Resiliencia Ecológica', definition: 'Capacidad de un ecosistema de recuperarse de perturbaciones.' },
+            { term: 'Mitigación', definition: 'Acciones para reducir las emisiones de gases de efecto invernadero.' },
+            { term: 'Adaptación', definition: 'Ajuste a los cambios en el clima actual o esperado.' },
+            { term: 'Servicios Ecosistémicos', definition: 'Beneficios que la naturaleza proporciona a los humanos.' },
+            { term: 'Bioma', definition: 'Gran área terrestre con clima y vegetación similares.' },
+            { term: 'Agroecología', definition: 'Aplicación de principios ecológicos a la agricultura.' },
+            { term: 'Nicho Ecológico', definition: 'Función y posición de una especie en su ecosistema.' },
+            { term: 'Fenología', definition: 'Estudio de los eventos periódicos de los ciclos de vida biológicos.' },
+            { term: 'Bioacumulación', definition: 'Acumulación de sustancias químicas en un organismo.' }
+        ]
+    ];
+    
+    let termsColumn = document.getElementById('terms-column');
+    let definitionsColumn = document.getElementById('definitions-column');
+    let levelDisplay = document.getElementById('level');
+    let scoreDisplay = document.getElementById('score');
+    let attemptsDisplay = document.getElementById('attempts');
+    let nextLevelButton = document.getElementById('next-level-button');
+    let resetButton = document.getElementById('reset-button');
+    let messageBox = document.getElementById('message-box');
+    let messageText = document.getElementById('message-text');
+    let closeMessageButton = document.getElementById('close-message-button');
+    let feedbackMessage = document.getElementById('feedback-message');
+
+    let score = 0;
+    let level = 1;
+    let matchedPairs = 0;
+    let incorrectAttempts = 0;
+    const maxAttempts = 2;
+    const maxLevel = levelsData.length;
+
+    function showMessage(message, isGameOver = false) {
+        messageText.textContent = message;
+        messageBox.style.display = 'block';
+        if (isGameOver) {
+            closeMessageButton.textContent = 'Intentar de nuevo';
+            closeMessageButton.removeEventListener('click', closeMessage);
+            closeMessageButton.addEventListener('click', () => {
+                resetGame();
+                closeMessage();
+            });
+        } else {
+            closeMessageButton.textContent = 'Aceptar';
+            closeMessageButton.removeEventListener('click', () => {
+                resetGame();
+                closeMessage();
+            });
+            closeMessageButton.addEventListener('click', closeMessage);
+        }
+    }
+
+    function closeMessage() {
+        messageBox.style.display = 'none';
+        if (matchedPairs === levelsData[level - 1].length) {
+            if (level < maxLevel) {
+                nextLevelButton.style.display = 'block';
+            } else {
+                showMessage('¡Felicidades, has completado todos los niveles!', true);
+            }
+        }
+    }
+
+    function showFeedback(message, isCorrect) {
+        feedbackMessage.textContent = message;
+        feedbackMessage.classList.add('show', isCorrect ? 'correct' : 'incorrect');
+        feedbackMessage.style.display = 'block';
+        setTimeout(() => {
+            feedbackMessage.classList.remove('show', 'correct', 'incorrect');
+            feedbackMessage.style.display = 'none';
+        }, 1000);
+    }
+    
+    function createCards() {
+        termsColumn.innerHTML = '';
+        definitionsColumn.innerHTML = '';
+        
+        const currentLevelData = levelsData[level - 1];
+        
+        const terms = currentLevelData.map(d => ({ value: d.term, type: 'term', matched: false }));
+        const definitions = currentLevelData.map(d => ({ value: d.definition, type: 'definition', term: d.term, matched: false }));
+
+        terms.sort(() => 0.5 - Math.random());
+        definitions.sort(() => 0.5 - Math.random());
+
+        terms.forEach(item => {
+            const card = document.createElement('div');
+            card.classList.add('match-card', 'term');
+            card.dataset.value = item.value;
+            card.dataset.type = 'term';
+            card.textContent = item.value;
+            card.setAttribute('draggable', true);
+            card.addEventListener('dragstart', handleDragStart);
+            termsColumn.appendChild(card);
+        });
+
+        definitions.forEach(item => {
+            const card = document.createElement('div');
+            card.classList.add('match-card', 'definition');
+            card.dataset.value = item.value;
+            card.dataset.type = 'definition';
+            card.dataset.term = item.term;
+            card.textContent = item.value;
+            card.setAttribute('draggable', true);
+            card.addEventListener('dragstart', handleDragStart);
+            card.addEventListener('dragover', handleDragOver);
+            card.addEventListener('drop', handleDrop);
+            card.addEventListener('dragenter', handleDragEnter);
+            card.addEventListener('dragleave', handleDragLeave);
+            definitionsColumn.appendChild(card);
+        });
+    }
+
+    function handleDragStart(e) {
+        e.dataTransfer.setData('text/plain', JSON.stringify({
+            value: e.target.dataset.value,
+            type: e.target.dataset.type,
+            term: e.target.dataset.term
+        }));
+    }
+
+    function handleDragOver(e) {
+        e.preventDefault();
+        const dropTarget = e.target.closest('.match-card');
+        if (dropTarget) {
+            dropTarget.classList.add('drag-over');
+        }
+    }
+    
+    function handleDragEnter(e) {
+        const dropTarget = e.target.closest('.match-card');
+        if (dropTarget) {
+            dropTarget.classList.add('drag-over');
+        }
+    }
+
+    function handleDragLeave(e) {
+        const dropTarget = e.target.closest('.match-card');
+        if (dropTarget) {
+            dropTarget.classList.remove('drag-over');
+        }
+    }
+
+    function handleDrop(e) {
+        e.preventDefault();
+        const draggedData = JSON.parse(e.dataTransfer.getData('text/plain'));
+        const dropTarget = e.target.closest('.match-card');
+        
+        if (!dropTarget) return;
+
+        dropTarget.classList.remove('drag-over');
+        
+        if (draggedData.type === dropTarget.dataset.type) {
+            return;
+        }
+        
+        const currentLevelData = levelsData[level - 1];
+
+        let isMatch = false;
+        if (draggedData.type === 'term' && dropTarget.dataset.type === 'definition') {
+            const pair = currentLevelData.find(d => d.term === draggedData.value);
+            if (pair && pair.definition === dropTarget.dataset.value) {
+                isMatch = true;
+            }
+        } else if (draggedData.type === 'definition' && dropTarget.dataset.type === 'term') {
+            const pair = currentLevelData.find(d => d.definition === draggedData.value);
+            if (pair && pair.term === dropTarget.dataset.value) {
+                isMatch = true;
+            }
+        }
+
+        const draggedCard = document.querySelector(`.match-card[data-value="${draggedData.value}"]`);
+
+        if (isMatch) {
+            showFeedback('¡Correcto!', true);
+            matchedPairs++;
+            score += 10;
+            scoreDisplay.textContent = score;
+
+            draggedCard.classList.add('matched');
+            dropTarget.classList.add('matched');
+
+            if (matchedPairs === currentLevelData.length) {
+                showMessage(`¡Nivel ${level} completado! Puntos: ${score}`);
+            }
+        } else {
+            incorrectAttempts++;
+            attemptsDisplay.textContent = maxAttempts - incorrectAttempts;
+            showFeedback('¡Incorrecto!', false);
+            score = Math.max(0, score - 2);
+            scoreDisplay.textContent = score;
+            
+            draggedCard.classList.add('incorrect');
+            dropTarget.classList.add('incorrect');
+            setTimeout(() => {
+                draggedCard.classList.remove('incorrect');
+                dropTarget.classList.remove('incorrect');
+            }, 500);
+
+            if (incorrectAttempts >= maxAttempts) {
+                const allCards = document.querySelectorAll('.match-card');
+                allCards.forEach(card => {
+                    card.style.pointerEvents = 'none';
+                    card.style.cursor = 'default';
+                });
+                showMessage('¡Fin del juego! Te has quedado sin intentos.', true);
+            }
+        }
+    }
+
+    function initGame() {
+        matchedPairs = 0;
+        incorrectAttempts = 0;
+        levelDisplay.textContent = level;
+        attemptsDisplay.textContent = maxAttempts - incorrectAttempts;
+        nextLevelButton.style.display = 'none';
+        createCards();
+    }
+    
+    function resetGame() {
+        level = 1;
+        score = 0;
+        initGame();
+        const allCards = document.querySelectorAll('.match-card');
+        allCards.forEach(card => {
+            card.style.pointerEvents = 'auto';
+            card.style.cursor = 'grab';
+        });
+    }
+
+    nextLevelButton.addEventListener('click', () => {
+        level++;
+        score = 0;
+        initGame();
+    });
+
+    resetButton.addEventListener('click', resetGame);
+
+    document.addEventListener('DOMContentLoaded', initGame);
+
+</script>
+
+</body>
+</html>
